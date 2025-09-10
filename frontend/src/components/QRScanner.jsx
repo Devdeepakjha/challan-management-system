@@ -4,29 +4,37 @@ import axios from 'axios';
 import { Camera, CheckCircle, XCircle, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
+// Set QR Scanner worker path
+QrScanner.WORKER_PATH = '/qr-scanner-worker.min.js';
+
 const QRScannerComponent = () => {
   const videoRef = useRef(null);
-  const [scanner, setScanner] = useState(null);
+  const scannerRef = useRef(null);
   const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [cameraReady, setCameraReady] = useState(false);
   const navigate = useNavigate();
 
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
-      if (scanner) {
-        scanner.stop();
-        scanner.destroy();
-        setScanner(null);
+      if (scannerRef.current) {
+        scannerRef.current.stop();
+        scannerRef.current.destroy();
       }
     };
-  }, [scanner]);
+  }, []);
 
   const handleScan = async (scanResult) => {
     if (!scanning) return;
     
+    // Stop scanning immediately
+    if (scannerRef.current) {
+      scannerRef.current.stop();
+    }
     setScanning(false);
-    scanner?.stop();
+    setCameraReady(false);
 
     try {
       // Parse the QR data if it's a string
@@ -66,36 +74,54 @@ const QRScannerComponent = () => {
       setScanning(true);
       setResult(null);
       setError(null);
+      setCameraReady(false);
       
-      if (!scanner && videoRef.current) {
+      // Wait for video element to be ready
+      await new Promise(resolve => setTimeout(resolve, 100));
+      
+      if (videoRef.current && !scannerRef.current) {
+        // Create new scanner instance
         const qrScanner = new QrScanner(
           videoRef.current,
-          (result) => handleScan(result),
+          (result) => {
+            if (result && result.data) {
+              handleScan(result);
+            }
+          },
           {
             preferredCamera: 'environment',
-            highlightScanRegion: true,
-            highlightCodeOutline: true,
+            highlightScanRegion: false, // Disable to avoid issues
+            highlightCodeOutline: false, // Disable to avoid issues
+            maxScansPerSecond: 5,
           }
         );
-        setScanner(qrScanner);
+        
+        scannerRef.current = qrScanner;
+        
+        // Start the scanner
         await qrScanner.start();
-      } else if (scanner) {
-        await scanner.start();
+        setCameraReady(true);
+      } else if (scannerRef.current) {
+        await scannerRef.current.start();
+        setCameraReady(true);
       }
     } catch (err) {
       console.error('Camera error:', err);
-      setError('Camera access denied or not available');
+      setError('Camera error: ' + err.message);
       setResult({
         success: false,
-        message: 'Camera access denied. Please check permissions or try on a mobile device.'
+        message: `Camera error: ${err.message}. Please ensure camera permissions are granted and no other app is using the camera.`
       });
       setScanning(false);
     }
   };
 
   const stopScanning = () => {
+    if (scannerRef.current) {
+      scannerRef.current.stop();
+    }
     setScanning(false);
-    scanner?.stop();
+    setCameraReady(false);
   };
 
   const handleBack = () => {
@@ -146,15 +172,29 @@ const QRScannerComponent = () => {
 
             {scanning && (
               <div>
-                <div className="relative bg-black rounded-lg overflow-hidden mb-4">
-                  <video ref={videoRef} className="w-full" />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="w-64 h-64 border-2 border-white rounded-lg"></div>
-                  </div>
+                <div className="relative bg-black rounded-lg overflow-hidden mb-4" style={{ minHeight: '300px' }}>
+                  <video 
+                    ref={videoRef} 
+                    className="w-full h-full"
+                    style={{ display: cameraReady ? 'block' : 'none' }}
+                  />
+                  {!cameraReady && (
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <div className="text-center">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-4"></div>
+                        <p className="text-white">Initializing camera...</p>
+                      </div>
+                    </div>
+                  )}
+                  {cameraReady && (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      <div className="w-64 h-64 border-2 border-white rounded-lg"></div>
+                    </div>
+                  )}
                 </div>
                 <div className="text-center">
                   <p className="text-sm text-gray-600 mb-4">
-                    Position the QR code within the frame
+                    {cameraReady ? 'Position the QR code within the frame' : 'Starting camera...'}
                   </p>
                   <button
                     onClick={stopScanning}
