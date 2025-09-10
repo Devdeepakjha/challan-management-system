@@ -13,25 +13,14 @@ const QRScannerComponent = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (videoRef.current && !scanner) {
-      const qrScanner = new QrScanner(
-        videoRef.current,
-        (result) => handleScan(result),
-        {
-          preferredCamera: 'environment',
-          highlightScanRegion: true,
-          highlightCodeOutline: true,
-        }
-      );
-      setScanner(qrScanner);
-    }
-
     return () => {
       if (scanner) {
+        scanner.stop();
         scanner.destroy();
+        setScanner(null);
       }
     };
-  }, [videoRef.current]);
+  }, [scanner]);
 
   const handleScan = async (scanResult) => {
     if (!scanning) return;
@@ -56,11 +45,36 @@ const QRScannerComponent = () => {
     }
   };
 
-  const startScanning = () => {
-    setScanning(true);
-    setResult(null);
-    setError(null);
-    scanner?.start();
+  const startScanning = async () => {
+    try {
+      setScanning(true);
+      setResult(null);
+      setError(null);
+      
+      if (!scanner && videoRef.current) {
+        const qrScanner = new QrScanner(
+          videoRef.current,
+          (result) => handleScan(result),
+          {
+            preferredCamera: 'environment',
+            highlightScanRegion: true,
+            highlightCodeOutline: true,
+          }
+        );
+        setScanner(qrScanner);
+        await qrScanner.start();
+      } else if (scanner) {
+        await scanner.start();
+      }
+    } catch (err) {
+      console.error('Camera error:', err);
+      setError('Camera access denied or not available');
+      setResult({
+        success: false,
+        message: 'Camera access denied. Please check permissions or try on a mobile device.'
+      });
+      setScanning(false);
+    }
   };
 
   const stopScanning = () => {
@@ -96,6 +110,9 @@ const QRScannerComponent = () => {
                 <Camera className="w-16 h-16 text-gray-400 mx-auto mb-4" />
                 <p className="text-gray-600 mb-6">
                   Click the button below to scan the QR code displayed by your instructor
+                </p>
+                <p className="text-xs text-gray-500 mb-4">
+                  Note: Camera permission required. Works best on mobile devices.
                 </p>
                 <button
                   onClick={startScanning}
