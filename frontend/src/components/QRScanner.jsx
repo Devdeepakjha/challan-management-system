@@ -120,6 +120,11 @@ const QRScannerComponent = () => {
                 >
                   Start Scanning
                 </button>
+                <div className="mt-4 p-4 bg-gray-100 rounded-lg">
+                  <p className="text-xs text-gray-600 mb-2">Camera not working? For demo/testing:</p>
+                  <p className="text-xs text-gray-500">1. Login as Faculty to see QR generation</p>
+                  <p className="text-xs text-gray-500">2. Use mobile device for actual scanning</p>
+                </div>
               </div>
             )}
 
