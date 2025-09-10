@@ -36,6 +36,13 @@ const Dashboard = () => {
   useEffect(() => {
     if (selectedCourse) {
       fetchClassesAndAnalytics(selectedCourse.id);
+      
+      // Auto-refresh every 10 seconds to show new attendance
+      const interval = setInterval(() => {
+        fetchClassesAndAnalytics(selectedCourse.id);
+      }, 10000);
+      
+      return () => clearInterval(interval);
     }
   }, [selectedCourse]);
 

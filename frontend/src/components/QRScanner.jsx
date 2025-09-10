@@ -29,18 +29,34 @@ const QRScannerComponent = () => {
     scanner?.stop();
 
     try {
-      const qrData = scanResult.data;
-      const response = await axios.post('/attendance/mark', { qrData });
+      // Parse the QR data if it's a string
+      let qrData = scanResult.data;
       
-      setResult({
-        success: true,
-        message: 'Attendance marked successfully!'
-      });
+      // Check if it's the JSON data from our QR code
+      if (qrData && qrData.includes('courseId')) {
+        // Send the raw QR data to backend
+        const response = await axios.post('/attendance/mark', { qrData });
+        
+        setResult({
+          success: true,
+          message: 'Attendance marked successfully! ✅'
+        });
+        
+        // Redirect to dashboard after 3 seconds
+        setTimeout(() => {
+          navigate('/dashboard');
+        }, 3000);
+      } else {
+        setResult({
+          success: false,
+          message: 'Invalid QR code. Please scan the QR code shown by your instructor.'
+        });
+      }
     } catch (error) {
       setError(error.response?.data?.error || 'Failed to mark attendance');
       setResult({
         success: false,
-        message: error.response?.data?.error || 'Failed to mark attendance'
+        message: error.response?.data?.error || 'Failed to mark attendance. Make sure you are enrolled in this course.'
       });
     }
   };
