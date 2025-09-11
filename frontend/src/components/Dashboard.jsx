@@ -588,6 +588,17 @@ const Dashboard = () => {
           </div>
         </div>
       )}
+
+      {/* QR Generator Modal */}
+      {showQRGenerator && selectedClass && (
+        <QRGenerator 
+          classData={selectedClass}
+          onClose={() => {
+            setShowQRGenerator(false);
+            setSelectedClass(null);
+          }}
+        />
+      )}
     </div>
   );
 };
