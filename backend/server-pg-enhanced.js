@@ -325,6 +325,58 @@ function authenticateToken(req, res, next) {
 
 // ============= API ENDPOINTS =============
 
+// Register new user
+app.post('/api/register', async (req, res) => {
+  const { email, password, name, role = 'student', studentId } = req.body;
+
+  try {
+    // Check if user already exists
+    const existingUser = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    if (existingUser.rows.length > 0) {
+      return res.status(400).json({ error: 'User already exists with this email' });
+    }
+
+    // Validate role
+    if (!['student', 'faculty', 'admin'].includes(role)) {
+      return res.status(400).json({ error: 'Invalid role' });
+    }
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Insert new user
+    const result = await pool.query(
+      `INSERT INTO users (email, password, name, role, student_id) 
+       VALUES ($1, $2, $3, $4, $5) RETURNING id, email, name, role, student_id`,
+      [email, hashedPassword, name, role, studentId || null]
+    );
+
+    const newUser = result.rows[0];
+
+    // Generate token
+    const token = jwt.sign(
+      { id: newUser.id, email: newUser.email, role: newUser.role },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.status(201).json({
+      message: 'User registered successfully',
+      token,
+      user: {
+        id: newUser.id,
+        email: newUser.email,
+        name: newUser.name,
+        role: newUser.role,
+        studentId: newUser.student_id
+      }
+    });
+  } catch (error) {
+    console.error('Registration error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Login
 app.post('/api/login', async (req, res) => {
   const { email, password, deviceId } = req.body;
@@ -365,6 +417,164 @@ app.post('/api/login', async (req, res) => {
         deviceBound: !!user.device_id_hash
       }
     });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get user's classes
+app.get('/api/classes', authenticateToken, async (req, res) => {
+  try {
+    let query, params;
+    
+    if (req.user.role === 'faculty') {
+      // Get classes for courses taught by faculty
+      query = `
+        SELECT c.*, co.name as course_name, co.code as course_code
+        FROM classes c
+        JOIN courses co ON c.course_id = co.id
+        WHERE co.faculty_id = $1
+        ORDER BY c.date DESC, c.start_time DESC
+      `;
+      params = [req.user.id];
+    } else if (req.user.role === 'student') {
+      // Get classes for enrolled courses
+      query = `
+        SELECT c.*, co.name as course_name, co.code as course_code
+        FROM classes c
+        JOIN courses co ON c.course_id = co.id
+        JOIN enrollments e ON e.course_id = co.id
+        WHERE e.student_id = $1
+        ORDER BY c.date DESC, c.start_time DESC
+      `;
+      params = [req.user.id];
+    } else {
+      // Admin gets all classes
+      query = `
+        SELECT c.*, co.name as course_name, co.code as course_code
+        FROM classes c
+        JOIN courses co ON c.course_id = co.id
+        ORDER BY c.date DESC, c.start_time DESC
+      `;
+      params = [];
+    }
+    
+    const result = await pool.query(query, params);
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Create a new class
+app.post('/api/classes', authenticateToken, async (req, res) => {
+  if (req.user.role !== 'faculty' && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Only faculty can create classes' });
+  }
+  
+  const { course_name, date, start_time, end_time, location_name, latitude, longitude, radius_meters = 50 } = req.body;
+  
+  try {
+    // First, create or find the course
+    let courseId;
+    const courseCheck = await pool.query(
+      'SELECT id FROM courses WHERE name = $1 AND faculty_id = $2',
+      [course_name, req.user.id]
+    );
+    
+    if (courseCheck.rows.length > 0) {
+      courseId = courseCheck.rows[0].id;
+    } else {
+      // Create new course
+      const courseCode = course_name.substring(0, 6).toUpperCase().replace(/\s/g, '');
+      const courseResult = await pool.query(
+        'INSERT INTO courses (code, name, faculty_id) VALUES ($1, $2, $3) RETURNING id',
+        [courseCode, course_name, req.user.id]
+      );
+      courseId = courseResult.rows[0].id;
+    }
+    
+    // Create the class
+    const result = await pool.query(
+      `INSERT INTO classes (course_id, date, start_time, end_time, location_name, latitude, longitude, radius_meters)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *, $9 as course_name`,
+      [courseId, date, start_time, end_time, location_name, latitude, longitude, radius_meters, course_name]
+    );
+    
+    res.status(201).json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get user's classes
+app.get('/api/classes', authenticateToken, async (req, res) => {
+  try {
+    let query, params;
+    
+    if (req.user.role === 'faculty') {
+      query = `
+        SELECT c.*, co.name as course_name, co.code as course_code
+        FROM classes c
+        JOIN courses co ON c.course_id = co.id
+        WHERE co.faculty_id = $1
+        ORDER BY c.date DESC, c.start_time DESC
+      `;
+      params = [req.user.id];
+    } else {
+      query = `
+        SELECT c.*, co.name as course_name, co.code as course_code
+        FROM classes c
+        JOIN courses co ON c.course_id = co.id
+        ORDER BY c.date DESC, c.start_time DESC
+      `;
+      params = [];
+    }
+    
+    const result = await pool.query(query, params);
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Create a new class
+app.post('/api/classes', authenticateToken, async (req, res) => {
+  if (req.user.role !== 'faculty') {
+    return res.status(403).json({ error: 'Only faculty can create classes' });
+  }
+  
+  const { course_name, date, start_time, end_time, location_name, latitude, longitude, radius_meters = 50 } = req.body;
+  
+  try {
+    // First, create or find the course
+    let courseId;
+    const courseCheck = await pool.query(
+      'SELECT id FROM courses WHERE name = $1 AND faculty_id = $2',
+      [course_name, req.user.id]
+    );
+    
+    if (courseCheck.rows.length > 0) {
+      courseId = courseCheck.rows[0].id;
+    } else {
+      const courseCode = course_name.substring(0, 6).toUpperCase().replace(/\s/g, '');
+      const courseResult = await pool.query(
+        'INSERT INTO courses (code, name, faculty_id) VALUES ($1, $2, $3) RETURNING id',
+        [courseCode, course_name, req.user.id]
+      );
+      courseId = courseResult.rows[0].id;
+    }
+    
+    // Create the class
+    const result = await pool.query(
+      `INSERT INTO classes (course_id, date, start_time, end_time, location_name, latitude, longitude, radius_meters)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *, $9 as course_name`,
+      [courseId, date, start_time, end_time, location_name, latitude, longitude, radius_meters, course_name]
+    );
+    
+    res.status(201).json(result.rows[0]);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
