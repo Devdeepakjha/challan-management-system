@@ -80,10 +80,10 @@ const Login = () => {
       if (result.success) {
         navigate('/dashboard');
       } else {
-        setErrors({ submit: result.error || 'Authentication failed. If the server was sleeping, please try again in 30 seconds.' });
+        setErrors({ submit: result.error || 'Invalid credentials. Please check your email and password.' });
       }
     } catch (error) {
-      setErrors({ submit: 'Server is waking up (free tier). Please wait 30 seconds and try again.' });
+      setErrors({ submit: 'Unable to connect to server. Please try again in a moment.' });
     } finally {
       setIsLoading(false);
     }
@@ -259,22 +259,13 @@ const Login = () => {
           </div>
 
           {isLogin && (
-            <>
-              <div className="mt-6 p-4 bg-blue-50 rounded-lg">
-                <p className="text-xs text-blue-800 font-medium mb-2">Demo Credentials:</p>
-                <div className="space-y-1 text-xs text-blue-700">
-                  <p><strong>Faculty:</strong> faculty@college.edu / faculty123</p>
-                  <p><strong>Student:</strong> student1@college.edu / student123</p>
-                </div>
+            <div className="mt-6 p-4 bg-blue-50 rounded-lg">
+              <p className="text-xs text-blue-800 font-medium mb-2">Demo Credentials:</p>
+              <div className="space-y-1 text-xs text-blue-700">
+                <p><strong>Faculty:</strong> faculty@college.edu / faculty123</p>
+                <p><strong>Student:</strong> student1@college.edu / student123</p>
               </div>
-              
-              <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                <p className="text-xs text-yellow-800">
-                  <strong>Note:</strong> First login may take 30-50 seconds as the free server wakes up. 
-                  Subsequent logins will be instant.
-                </p>
-              </div>
-            </>
+            </div>
           )}
         </div>
       </div>
