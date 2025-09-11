@@ -3,7 +3,7 @@ import axios from 'axios';
 
 const AuthContext = createContext();
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
 // Configure axios defaults
 axios.defaults.baseURL = API_URL;
@@ -59,7 +59,7 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     try {
       setError(null);
-      const response = await axios.post('/auth/login', { email, password });
+      const response = await axios.post('/login', { email, password });
       const { token, user } = response.data;
       
       localStorage.setItem('token', token);
@@ -76,7 +76,7 @@ export const AuthProvider = ({ children }) => {
   const register = async (userData) => {
     try {
       setError(null);
-      const response = await axios.post('/auth/register', userData);
+      const response = await axios.post('/register', userData);
       const { token, user } = response.data;
       
       localStorage.setItem('token', token);
