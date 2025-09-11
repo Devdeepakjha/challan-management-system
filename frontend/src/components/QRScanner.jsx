@@ -16,12 +16,15 @@ const QRScannerComponent = () => {
   const [cameraReady, setCameraReady] = useState(false);
   const navigate = useNavigate();
 
-  // Cleanup on unmount
   useEffect(() => {
+    // Automatically start scanning when component mounts
+    startScanning();
+    
     return () => {
       if (scannerRef.current) {
         scannerRef.current.stop();
         scannerRef.current.destroy();
+        scannerRef.current = null;
       }
     };
   }, []);
@@ -76,8 +79,24 @@ const QRScannerComponent = () => {
       setError(null);
       setCameraReady(false);
       
+      // Check if camera API is available
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Camera API not available. Please use a modern browser or allow camera permissions.');
+      }
+      
+      // Request camera permission explicitly
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { facingMode: 'environment' } 
+        });
+        // Stop the test stream
+        stream.getTracks().forEach(track => track.stop());
+      } catch (permError) {
+        throw new Error('Camera permission denied. Please allow camera access and reload the page.');
+      }
+      
       // Wait for video element to be ready
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise(resolve => setTimeout(resolve, 300));
       
       if (videoRef.current && !scannerRef.current) {
         // Create new scanner instance
@@ -90,9 +109,10 @@ const QRScannerComponent = () => {
           },
           {
             preferredCamera: 'environment',
-            highlightScanRegion: false, // Disable to avoid issues
-            highlightCodeOutline: false, // Disable to avoid issues
+            highlightScanRegion: false,
+            highlightCodeOutline: false,
             maxScansPerSecond: 5,
+            returnDetailedScanResult: true
           }
         );
         
@@ -110,7 +130,7 @@ const QRScannerComponent = () => {
       setError('Camera error: ' + err.message);
       setResult({
         success: false,
-        message: `Camera error: ${err.message}. Please ensure camera permissions are granted and no other app is using the camera.`
+        message: err.message || 'Failed to start camera. Please ensure camera permissions are granted.'
       });
       setScanning(false);
     }
@@ -177,6 +197,10 @@ const QRScannerComponent = () => {
                     ref={videoRef} 
                     className="w-full h-full"
                     style={{ display: cameraReady ? 'block' : 'none' }}
+                    autoPlay
+                    muted
+                    playsInline
+                    disablePictureInPicture
                   />
                   {!cameraReady && (
                     <div className="absolute inset-0 flex items-center justify-center">
