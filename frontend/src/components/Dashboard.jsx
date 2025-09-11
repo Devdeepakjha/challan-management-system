@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import QRGenerator from './QRGenerator';
 import {
   GraduationCap,
   Users,
@@ -27,6 +28,8 @@ const Dashboard = () => {
   const [classes, setClasses] = useState([]);
   const [showCreateCourse, setShowCreateCourse] = useState(false);
   const [showCreateClass, setShowCreateClass] = useState(false);
+  const [showQRGenerator, setShowQRGenerator] = useState(false);
+  const [selectedClass, setSelectedClass] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -305,7 +308,7 @@ const Dashboard = () => {
                         {classes.slice(0, 5).map(cls => (
                           <div key={cls.id} className="p-4 bg-gray-50 rounded-lg">
                             <div className="flex justify-between items-start">
-                              <div>
+                              <div className="flex-1">
                                 <p className="font-medium text-gray-900">
                                   {new Date(cls.date).toLocaleDateString('en-US', {
                                     weekday: 'long',
@@ -320,15 +323,17 @@ const Dashboard = () => {
                                 </p>
                               </div>
                               
-                              {cls.qrCodeImage && new Date(cls.qr_valid_until) > new Date() && (
-                                <div className="text-center">
-                                  <img 
-                                    src={cls.qrCodeImage} 
-                                    alt="QR Code" 
-                                    className="w-24 h-24"
-                                  />
-                                  <p className="text-xs text-gray-500 mt-1">Scan to mark attendance</p>
-                                </div>
+                              {isFaculty && (
+                                <button
+                                  onClick={() => {
+                                    setSelectedClass(cls);
+                                    setShowQRGenerator(true);
+                                  }}
+                                  className="btn btn-primary btn-sm flex items-center gap-2"
+                                >
+                                  <QrCode className="w-4 h-4" />
+                                  Generate QR
+                                </button>
                               )}
                             </div>
                           </div>
