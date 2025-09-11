@@ -1,30 +1,24 @@
-import React, { useState, useEffect, useRef } from 'react';
-import QrScanner from 'qr-scanner';
+import React, { useState, useEffect } from 'react';
+import { Html5QrcodeScanner } from 'html5-qrcode';
 import axios from 'axios';
 import { Camera, CheckCircle, XCircle, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
-// Set QR Scanner worker path
-QrScanner.WORKER_PATH = '/qr-scanner-worker.min.js';
-
 const QRScannerComponent = () => {
-  const videoRef = useRef(null);
-  const scannerRef = useRef(null);
   const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
-  const [cameraReady, setCameraReady] = useState(false);
+  const [scannerInstance, setScannerInstance] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Automatically start scanning when component mounts
+    // Start scanner when component mounts
     startScanning();
     
     return () => {
-      if (scannerRef.current) {
-        scannerRef.current.stop();
-        scannerRef.current.destroy();
-        scannerRef.current = null;
+      // Cleanup scanner on unmount
+      if (scannerInstance) {
+        scannerInstance.clear().catch(console.error);
       }
     };
   }, []);

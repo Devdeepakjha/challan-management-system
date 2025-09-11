@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { AuthProvider } from './contexts/AuthContext';
 import Login from './components/Login';
 import Dashboard from './components/Dashboard';
-import QRScannerComponent from './components/QRScanner';
+import QRScannerComponent from './components/QRScannerSimple';
 import ProtectedRoute from './components/ProtectedRoute';
 
 function App() {
