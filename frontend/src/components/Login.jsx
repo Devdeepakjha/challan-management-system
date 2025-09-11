@@ -5,6 +5,7 @@ import { GraduationCap, User, Mail, Lock, UserPlus, LogIn } from 'lucide-react';
 
 const Login = () => {
   const [isLogin, setIsLogin] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -68,14 +69,23 @@ const Login = () => {
       return;
     }
 
-    const result = isLogin 
-      ? await login(formData.email, formData.password)
-      : await register(formData);
+    setIsLoading(true);
+    setErrors({ submit: '' });
 
-    if (result.success) {
-      navigate('/dashboard');
-    } else {
-      setErrors({ submit: result.error });
+    try {
+      const result = isLogin 
+        ? await login(formData.email, formData.password)
+        : await register(formData);
+
+      if (result.success) {
+        navigate('/dashboard');
+      } else {
+        setErrors({ submit: result.error || 'Authentication failed. If the server was sleeping, please try again in 30 seconds.' });
+      }
+    } catch (error) {
+      setErrors({ submit: 'Server is waking up (free tier). Please wait 30 seconds and try again.' });
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -214,9 +224,15 @@ const Login = () => {
 
             <button
               type="submit"
+              disabled={isLoading}
               className="w-full btn btn-primary flex items-center justify-center gap-2"
             >
-              {isLogin ? (
+              {isLoading ? (
+                <>
+                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                  <span>{isLogin ? 'Signing in...' : 'Creating account...'}</span>
+                </>
+              ) : isLogin ? (
                 <>
                   <LogIn className="w-5 h-5" />
                   Sign In
@@ -243,13 +259,22 @@ const Login = () => {
           </div>
 
           {isLogin && (
-            <div className="mt-6 p-4 bg-blue-50 rounded-lg">
-              <p className="text-xs text-blue-800 font-medium mb-2">Demo Credentials:</p>
-              <div className="space-y-1 text-xs text-blue-700">
-                <p><strong>Faculty:</strong> faculty@college.edu / faculty123</p>
-                <p><strong>Student:</strong> student1@college.edu / student123</p>
+            <>
+              <div className="mt-6 p-4 bg-blue-50 rounded-lg">
+                <p className="text-xs text-blue-800 font-medium mb-2">Demo Credentials:</p>
+                <div className="space-y-1 text-xs text-blue-700">
+                  <p><strong>Faculty:</strong> faculty@college.edu / faculty123</p>
+                  <p><strong>Student:</strong> student1@college.edu / student123</p>
+                </div>
               </div>
-            </div>
+              
+              <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                <p className="text-xs text-yellow-800">
+                  <strong>Note:</strong> First login may take 30-50 seconds as the free server wakes up. 
+                  Subsequent logins will be instant.
+                </p>
+              </div>
+            </>
           )}
         </div>
       </div>
